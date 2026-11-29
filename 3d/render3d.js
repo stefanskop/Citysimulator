@@ -133,8 +133,52 @@ const SignAtlas = {
   },
 };
 
+// Parts that the 2D version paints directly on the screen get their own 3D shapes here.
+const Zh = px => px * ZPX, Rr = px => px * RPX, C3 = c => col3(c).c;
+function disc(B, cx, cz, y, r, color, seg = 18) { const pts = []; for (let k = 0; k < seg; k++) { const a = k / seg * Math.PI * 2; pts.push([cx + Math.cos(a) * r, y, cz + Math.sin(a) * r]); } B.poly(pts, C3(color), [cx, y - 1, cz]); }
+function flag(B, x, z, y0, y1, color, len = 0.2) { const pts = [[x, y1, z], [x, y0, z], [x + len, (y0 + y1) / 2, z]]; B.poly(pts, C3(color)); B.poly(pts.slice().reverse(), C3(color)); }
+function curveBeams(B, a, c, b, th, color, n = 8) {
+  let prev = a;
+  for (let k = 1; k <= n; k++) { const t = k / n, p = [0, 1, 2].map(j => (1 - t) * (1 - t) * a[j] + 2 * (1 - t) * t * c[j] + t * t * b[j]); B.beam(prev, p, th, C3(color)); prev = p; }
+}
+const EXTRA3D = {
+  wind: B => B.lathe(0.5, 0.5, [[0.045, 0], [0.022, Zh(51)]], C3('#f2f2f2'), 10, true),
+  wtower: B => B.lathe(0.5, 0.5, [[Rr(11), Zh(45)], [0, Zh(54)]], C3('#64b5f6'), 14, false),
+  police: B => flag(B, 1.85, 0.3, Zh(33), Zh(40), '#1e5bb8'),
+  school: B => flag(B, 1.7, 1.7, Zh(27), Zh(34), '#e53935'),
+  park: B => disc(B, 0.5, 0.5, Zh(3) + 0.004, Rr(4.5), '#4fc3f7'),
+  fountain: B => { disc(B, 0.5, 0.5, Zh(4) + 0.004, Rr(11), '#4fc3f7'); B.lathe(0.5, 0.5, [[Rr(6), Zh(5)], [Rr(2.5), Zh(15)], [0, Zh(19)]], C3('#d6f1ff'), 12, false); },
+  cityhall: B => { const y = Zh(34), r = Rr(13), prof = []; for (let k = 0; k <= 5; k++) { const a = k / 5 * Math.PI / 2; prof.push([Math.cos(a) * r, y + Math.sin(a) * r]); } B.lathe(1.0, 0.88, prof, C3('#2e7d32'), 14, false); B.beam([1.0, y + r, 0.88], [1.0, y + r + 0.3, 0.88], 0.015, C3('#9e9e9e')); flag(B, 1.0, 0.88, y + r + 0.18, y + r + 0.3, '#e53935', 0.16); },
+  stadium: B => {
+    const cx = 1.5, cz = 1.5, R = 1.0, top = Zh(18), seg = 32, grey = C3('#9e9e9e'), rim = C3('#bdbdbd'), seat = C3('#1565c0');
+    B.lathe(cx, cz, [[R, 0], [R, top]], grey, seg, false);
+    for (let k = 0; k < seg; k++) {
+      const a0 = k / seg * Math.PI * 2, a1 = (k + 1) / seg * Math.PI * 2, P = (r, y, a) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+      B.poly([P(R, top, a0), P(R, top, a1), P(R * 0.88, top, a1), P(R * 0.88, top, a0)], rim, [cx, top - 1, cz]);
+      const am = (a0 + a1) / 2, ref = [cx + Math.cos(am) * R * 2, -2, cz + Math.sin(am) * R * 2];
+      B.poly([P(R * 0.88, top, a0), P(R * 0.88, top, a1), P(R * 0.64, Zh(3), a1), P(R * 0.64, Zh(3), a0)], k % 2 ? seat : C3('#1e88e5'), ref);
+    }
+    disc(B, cx, cz, Zh(2), R * 0.66, '#e0e0e0', seg); disc(B, cx, cz, Zh(2) + 0.004, R * 0.58, '#43a047', seg);
+    B.beam([cx - 0.3, Zh(2) + 0.008, cz], [cx + 0.3, Zh(2) + 0.008, cz], 0.012, C3('#ffffff'));
+  },
+  goldtower: B => { B.beam([1, Zh(270), 1], [1, Zh(296), 1], 0.03, C3('#ffd54f')); B.sphere(1, Zh(297), 1, 0.03, C3('#ffffff')); },
+  plaza: B => B.sphere(0.5, Zh(14.5), 0.5, 0.03, C3('#fff59d')),
+  bigpark: B => B.lathe(1.0, 1.0, [[Rr(10), Zh(7)], [0, Zh(16)]], C3('#c62828'), 12, false),
+  castle: B => { for (const [x, z] of [[0.37, 0.37], [2.63, 0.37], [0.37, 2.63], [2.63, 2.63]]) B.lathe(x, z, [[Rr(10), Zh(30)], [0, Zh(48)]], C3('#c62828'), 12, false); B.beam([1.5, Zh(54), 1.45], [1.5, Zh(68), 1.45], 0.015, C3('#5d4037')); flag(B, 1.5, 1.45, Zh(62), Zh(68), '#1e88e5', 0.18); },
+  lighthouse: B => B.lathe(0.65, 0.45, [[Rr(6), Zh(67)], [0, Zh(74)]], C3('#37474f'), 10, false),
+  observatory: B => { const y = Zh(16), r = Rr(14), prof = []; for (let k = 0; k <= 5; k++) { const a = k / 5 * Math.PI / 2; prof.push([Math.cos(a) * r, y + Math.sin(a) * r]); } B.lathe(1.4, 0.9, prof, C3('#e6eaec'), 14, false); B.beam([1.4, y + r * 0.6, 0.9], [1.6, y + r * 1.3, 0.8], 0.05, C3('#37474f')); },
+  spacecenter: B => B.lathe(2.2, 2.25, [[Rr(8), Zh(96)], [0, Zh(118)]], C3('#fafafa'), 12, false),
+  arena: B => { B.lathe(1.5, 1.5, [[Rr(56), Zh(30.5)], [Rr(44), Zh(34)], [Rr(20), Zh(36.5)], [0, Zh(37)]], C3('#dfe5e8'), 28, false); disc(B, 1.5, 1.5, Zh(37) + 0.006, Rr(16), '#ef6c00', 20); B.beam([1.5 - Rr(16), Zh(37) + 0.01, 1.5], [1.5 + Rr(16), Zh(37) + 0.01, 1.5], 0.01, C3('#3e2723')); B.beam([1.5, Zh(37) + 0.01, 1.5 - Rr(16)], [1.5, Zh(37) + 0.01, 1.5 + Rr(16)], 0.01, C3('#3e2723')); },
+  balloon: B => { B.sphere(1.45, Zh(32), 0.85, Rr(15), C3('#e53935')); B.lathe(1.45, 0.85, [[Rr(15) * 0.98, Zh(30)], [Rr(15) * 0.98, Zh(34)]], C3('#fdd835'), 12, false); for (const o of [-0.05, 0.05]) B.beam([1.45 + o, Zh(4), 0.85], [1.45 + o * 3, Zh(22), 0.85], 0.006, C3('#5d4037')); },
+  waterpark: B => {
+    for (const [col, tx, ty, cx, cy] of [['#fdd835', 1.0, 2.2, 1.4, 0.4], ['#43a047', 1.4, 1.9, 0.1, 1.5], ['#1e88e5', 2.1, 0.8, 1.2, 1.1]]) curveBeams(B, [0.5, Zh(38), 0.5], [cx, Zh(26), cy], [tx, Zh(2), ty], 0.06, col, 10);
+    for (const [x, z, c] of [[1.9, 1.5, '#e53935'], [2.6, 1.55, '#fdd835'], [0.4, 2.85, '#1e88e5'], [1.3, 2.85, '#43a047']]) { B.beam([x, 0, z], [x, Zh(9), z], 0.012, C3('#9e9e9e')); B.lathe(x, z, [[Rr(6), Zh(8)], [0, Zh(10.5)]], C3(c), 10, false); }
+  },
+  palace: B => { disc(B, 1.5, 2.35, Zh(3) + 0.004, Rr(7.5), '#4fc3f7'); B.lathe(1.5, 2.35, [[Rr(2), Zh(3)], [0, Zh(12)]], C3('#d6f1ff'), 8, false); },
+  busstop: B => { const c = [0.87, Zh(20), 0.77]; const pts = []; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; pts.push([c[0] + Math.cos(a) * 0.06, c[1] + Math.sin(a) * 0.06, c[2]]); } B.poly(pts, C3('#fdd835')); B.poly(pts.slice().reverse(), C3('#fdd835')); },
+};
 // Turns the recorded primitives of a 2D building into 3D geometry (local coordinates: x, height, z).
-function buildModel(rec) {
+function buildModel(rec, key) {
   const S = new GeoBuilder(), D = new GeoBuilder(), L = new GeoBuilder(), T = new GeoBuilder(true);
   const P = p => [p[0], (p[2] || 0) * ZPX, p[1]];
   const smoke = [];
@@ -195,6 +239,7 @@ function buildModel(rec) {
       }
     }
   }
+  if (key && EXTRA3D[key]) EXTRA3D[key](S, D);
   const m = rec.meta || {};
   if (m.chimneys) for (const c of m.chimneys) smoke.push([c[0], (c[2] || 0) * ZPX, c[1]]);
   return { solid: S.empty ? null : S.geometry(), deco: D.empty ? null : D.geometry(), light: L.empty ? null : L.geometry(), sign: T.empty ? null : T.geometry(), smoke, meta: m };
@@ -646,7 +691,7 @@ class Renderer3D extends Renderer {
       this.ghostKey = gk;
       while (this.ghost.children.length) this.ghost.remove(this.ghost.children[0]);
       if (gk) {
-        const b = pv.building, md = this.model(Spr.record('building', b.def.key));
+        const b = pv.building, md = this.model(Spr.record('building', b.def.key), b.def.key);
         const [, mx] = w.areaRange(U.clamp(b.x, 0, S - b.def.size), U.clamp(b.y, 0, S - b.def.size), b.def.size);
         for (const geo of [md.geos.solid, md.geos.deco]) if (geo) { const m = new THREE.Mesh(geo, b.ok ? this.mat.ghost : this.mat.ghostBad); m.userData.shared = true; this.ghost.add(m); }
         this.ghost.position.set(b.x, mx * LV + 0.01, b.y);
@@ -655,9 +700,9 @@ class Renderer3D extends Renderer {
   }
 
   // ---------- buildings: one model per building design, drawn with instancing ----------
-  model(rec) {
+  model(rec, key) {
     let m = this.models.get(rec);
-    if (!m) { m = { geos: buildModel(rec), meshes: {}, list: [], cap: 0 }; this.models.set(rec, m); }
+    if (!m) { m = { geos: buildModel(rec, key), meshes: {}, list: [], cap: 0 }; this.models.set(rec, m); }
     return m;
   }
   rebuildObjects() {
@@ -665,6 +710,8 @@ class Renderer3D extends Renderer {
     this.updateAirRoles(); this.updateBridges(); this.updateWater();
     for (const m of this.models.values()) m.list = [];
     const found = [], smoke = [], bolts = [];
+    this.fx = { rotors: [], helis: [], races: [], coasters: [], wheels: [], balloons: [], crowds: [] };
+    if (!this.prevLevel || this.prevLevel.length !== w.n) { this.prevLevel = Uint8Array.from(w.level); this.cranes = new Map(); }
     for (let i = 0; i < w.n; i++) {
       const k = w.kind[i];
       if (k === K.ZONE && w.level[i]) {
@@ -676,17 +723,29 @@ class Renderer3D extends Renderer {
         const c = w.tileCorners(x, y), mn = Math.min(...c), mx = Math.max(...c);
         if (mx > mn) found.push([x, y, 1, mn, mx]);
         if (rec) { const md = this.model(rec); md.list.push([x, mx * LV, y]); for (const s of md.geos.smoke) smoke.push([x + s[0], mx * LV + s[1], y + s[2], i]); }
+        // a crane stands next to buildings that just grew
+        if (L > this.prevLevel[i] && (L >= 3 || (z <= 3 && L >= 2))) this.cranes.set(i, { t: this.nowT || 0, x, y: mx * LV, z: y, h: (this.objH ? this.objH[i] : 40) * ZPX });
+        if (z === Z.AIR && this.airRoles.get(i) && this.airRoles.get(i).role === 'tower' && L >= 2) this.fx.helis.push([x + 0.5, mx * LV + 0.6, y + 0.5, i]);
         if (!w.powered[i]) bolts.push([x + 0.5, mx * LV + 0.9, y + 0.5]);
       } else if (k === K.BUILDING && w.anchor[i] === i) {
         const def = BLD[w.bld[i]], x = i % S, y = (i / S) | 0, [mn, mx] = w.areaRange(x, y, def.size);
         if (mx > mn) found.push([x, y, def.size, mn, mx]);
-        const md = this.model(Spr.record('building', def.key));
-        md.list.push([x, mx * LV, y]);
+        const md = this.model(Spr.record('building', def.key), def.key), base = mx * LV, meta = md.geos.meta || {};
+        md.list.push([x, base, y]);
+        if (meta.hub) this.fx.rotors.push([x + meta.hub[0], base + meta.hub[2] * ZPX, y + meta.hub[1], 'wind', i]);
+        if (meta.mill) this.fx.rotors.push([x + meta.mill[0], base + meta.mill[2] * ZPX, y + meta.mill[1], 'mill', i]);
+        if (meta.heli && w.powered[i]) for (const h of meta.heli) this.fx.helis.push([x + h[0], base + (h[2] || 0) * ZPX, y + h[1], i]);
+        if (meta.race) this.fx.races.push([x, base, y, meta.race]);
+        if (meta.coaster) this.fx.coasters.push([x, base, y, meta.coaster]);
+        if (def.key === 'ferriswheel') this.fx.wheels.push([x + 1.0, base + Zh(48), y + 1.0]);
+        if (def.key === 'balloon') this.fx.balloons.push([x + 1, base, y + 1, i]);
+        if (def.cat === 'parks' || def.reward || def.cat === 'leisure' || def.key === 'busstop' || def.key === 'subwaystation' || def.key === 'trainstation') this.fx.crowds.push([x, base, y, def.size, def.key, i]);
         if (w.powered[i]) for (const s of md.geos.smoke) smoke.push([x + s[0], mx * LV + s[1], y + s[2], i]);
         if (!w.powered[i] && !def.power && !def.reward && def.cat !== 'parks') bolts.push([x + def.size / 2, mx * LV + 1.2, y + def.size / 2]);
       }
     }
     this.smokeSources = smoke; this.boltSpots = bolts;
+    this.prevLevel.set(w.level);
     const mtx = new THREE.Matrix4();
     for (const m of this.models.values()) {
       const n = m.list.length;
@@ -882,23 +941,42 @@ class Renderer3D extends Renderer {
     pts.forEach(([x, y, z], k) => { mtx.makeTranslation(x, y, z); this.poleMesh.setMatrixAt(k, mtx); this.headMesh.setMatrixAt(k, mtx); });
     for (const m of [this.poleMesh, this.headMesh]) { m.count = pts.length; m.frustumCulled = false; m.userData.shared = true; this.root.add(m); }
     this.poleMesh.castShadow = true;
+    // traffic lights at junctions: two poles per junction, the heads change color in updateDetails
+    const tl = [];
+    for (let i = 0; i < w.n; i++) {
+      if (!w.isRoad(i) || w.terrain[i] || w.tunnel[i]) continue;
+      const x = i % S, y = (i / S) | 0, m = w.roadMask(x, y);
+      let c = 0; for (let k = 0; k < 4; k++) if (m & (1 << k)) c++;
+      if (c < 3) continue;
+      const gz = w.heightAt(x + 0.5, y + 0.5) * LV;
+      tl.push([x + 0.16, gz, y + 0.16, 0, i], [x + 0.84, gz, y + 0.84, 1, i]);
+    }
+    this.trafficLights = tl;
+    if (this.tlPole) { this.root.remove(this.tlPole); this.tlPole.dispose(); }
+    const pg = new THREE.CylinderGeometry(0.008, 0.01, 0.3, 5); pg.translate(0, 0.15, 0);
+    this.tlPole = new THREE.InstancedMesh(pg, new THREE.MeshStandardMaterial({ color: '#37474f' }), Math.max(1, tl.length));
+    tl.forEach(([x, y, z], k) => { mtx.makeTranslation(x, y, z); this.tlPole.setMatrixAt(k, mtx); });
+    this.tlPole.count = tl.length; this.tlPole.frustumCulled = false; this.tlPole.userData.shared = true; this.root.add(this.tlPole);
   }
 
   // ---------- moving things ----------
   buildDynamic() {
     const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
-    const mk = (n, color, opts = {}) => { const { shadow, ...mo } = opts; const m = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.2, ...mo }), n); m.frustumCulled = false; m.castShadow = !!shadow; m.count = 0; m.userData.shared = true; this.root.add(m); return m; };
+    const mk = (n, color, opts = {}) => { const { shadow, ...mo } = opts; const m = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.2, ...mo }), n); m.frustumCulled = false; m.castShadow = !!shadow; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; m.userData.shared = true; this.root.add(m); return m; };
     this.dyn = {
       body: mk(4000, '#ffffff'), cab: mk(4000, '#ffffff'), light: mk(4000, '#fff4d6', { emissive: new THREE.Color('#fff4d6'), emissiveIntensity: 1 }),
       train: mk(600, '#ffffff', { shadow: true }), ship: mk(300, '#ffffff', { shadow: true }), plane: mk(200, '#eceff1', { shadow: true }),
       fire: mk(400, '#ff7a1a', { emissive: new THREE.Color('#ff5a00'), emissiveIntensity: 1.6, transparent: true, opacity: 0.85 }),
+      people: mk(2000, '#ffffff'), heads: mk(2000, '#f1c27d'), fun: mk(400, '#ffffff', { shadow: true }),
+      signal: mk(2000, '#ffffff', { emissive: new THREE.Color('#222222') }),
     };
+    this.pools = {};
     // smoke and warning bolts are sprites
     const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
     const boltTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#ffd400'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(38, 4); g.lineTo(14, 36); g.lineTo(30, 36); g.lineTo(22, 60); g.lineTo(50, 24); g.lineTo(34, 24); g.closePath(); g.fill(); g.stroke(); return new THREE.CanvasTexture(c); })();
     this.smokePool = []; this.boltPool = [];
     for (let k = 0; k < 180; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: '#d0d0d0', transparent: true, depthWrite: false })); s.visible = false; this.root.add(s); this.smokePool.push(s); }
-    for (let k = 0; k < 80; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: boltTex, transparent: true, depthTest: false })); s.visible = false; s.renderOrder = 12; this.root.add(s); this.boltPool.push(s); }
+    for (let k = 0; k < 80; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: boltTex, transparent: true })); s.visible = false; s.renderOrder = 12; this.root.add(s); this.boltPool.push(s); }
   }
   updateCars(t) {
     const w = this.w, S = w.size, D = this.dyn, T = this.target, hi = this.env.detail !== 'low';
@@ -1026,6 +1104,164 @@ class Renderer3D extends Renderer {
     D.fire.count = n; D.fire.instanceMatrix.needsUpdate = true;
   }
 
+  // ---------- small moving details: people, traffic lights, helicopters, balloons, cranes, wheels ----------
+  pool(name, n, make) {
+    const P = this.pools[name] || (this.pools[name] = []);
+    while (P.length < n) { const o = make(); o.visible = false; this.root.add(o); P.push(o); }
+    return P;
+  }
+  updateDetails(t) {
+    const w = this.w, S = w.size, T = this.target, D = this.dyn, fx = this.fx || {};
+    const near = (x, z, r) => Math.abs(x - T.x) < r && Math.abs(z - T.z) < r;
+    const hi = this.env.detail === 'high', close = this.perspective || this.cam.z >= 0.8;
+    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+    const PCOL = ['#e53935', '#1e88e5', '#fdd835', '#8e24aa', '#43a047', '#fafafa', '#ff7043'];
+    // people on the sidewalks, in parks and at stops
+    let n = 0;
+    const person = (x, y, z, h) => { if (n >= 1990) return; mtx.compose(p.set(x, y, z), q.identity(), sc.set(0.03, 0.075, 0.03)); D.people.setMatrixAt(n, mtx); D.people.setColorAt(n, c.set(PCOL[h % PCOL.length])); mtx.compose(p.set(x, y + 0.075, z), q, sc.set(0.024, 0.024, 0.024)); D.heads.setMatrixAt(n, mtx); n++; };
+    if (hi && close) {
+      const R = this.perspective ? 30 : Math.min(30, 22 / this.cam.z);
+      const x0 = Math.max(0, Math.floor(T.x - R)), x1 = Math.min(S - 1, Math.ceil(T.x + R)), y0 = Math.max(0, Math.floor(T.z - R)), y1 = Math.min(S - 1, Math.ceil(T.z + R));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const i = y * S + x;
+        if (!w.isRoad(i) || w.traffic[i] <= 15 || w.terrain[i] || w.tunnel[i]) continue;
+        const m = w.roadMask(x, y), alongV = (m & 5) && !(m & 10), alongU = (m & 10) && !(m & 5);
+        if (!alongV && !alongU) continue;
+        const hsh = (i * 2654435761) >>> 0, cnt = w.traffic[i] > 90 ? 2 : 1;
+        for (let k = 0; k < cnt; k++) {
+          const hk = (hsh >>> (k * 5)) & 31, dir = hk % 2 ? 1 : -1, lat = hk % 4 < 2 ? 0.15 : 0.85, b = (((t * 0.07 * dir + hk / 31) % 1) + 1) % 1;
+          const px = alongV ? x + lat : x + b, pz = alongV ? y + b : y + lat;
+          person(px, w.heightAt(px, pz) * LV, pz, hk);
+        }
+      }
+      for (const [x, y, z, size, key, id] of fx.crowds || []) {
+        if (!near(x, z, R)) continue;
+        const cnt = key === 'busstop' || key === 'subwaystation' ? 3 : Math.min(10, size * 2);
+        for (let k = 0; k < cnt; k++) {
+          const hk = (id * 13 + k * 29) & 255;
+          let a, b;
+          if (key === 'busstop') { a = 0.3 + k * 0.14; b = 0.75; }
+          else { const ph = (t * 0.03 * (hk % 2 ? 1 : -1) + hk / 255) % 1; a = 0.1 + (hk % 7) / 7 * (size - 0.2); b = ((ph + 1) % 1) * (size - 0.2) + 0.1; if (hk % 3 === 0) [a, b] = [b, a]; }
+          person(x + a, y, z + b, hk);
+        }
+      }
+    }
+    D.people.count = n; D.heads.count = n;
+    for (const m of [D.people, D.heads]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    // traffic light heads
+    n = 0;
+    for (const [x, y, z, axis, i] of this.trafficLights || []) {
+      if (n >= 1990 || !near(x, z, 60)) continue;
+      const ph = (t * 0.2 + (((i * 2654435761) >>> 0) % 10) / 10 + axis * 0.5) % 1, col = ph < 0.45 ? '#43ff64' : ph < 0.5 ? '#ffd600' : '#ff3d3d';
+      mtx.compose(p.set(x, y + 0.3, z), q.identity(), sc.set(0.03, 0.05, 0.03)); D.signal.setMatrixAt(n, mtx); D.signal.setColorAt(n++, c.set(col));
+    }
+    D.signal.count = n; D.signal.instanceMatrix.needsUpdate = true; if (D.signal.instanceColor) D.signal.instanceColor.needsUpdate = true;
+    // race cars and roller coasters
+    n = 0;
+    for (const [ax, base, ay, [cx, cy, rx, ry]] of fx.races || []) for (let k = 0; k < 5; k++) {
+      const th = t * (0.55 + k * 0.03) + k * 1.25, x = ax + cx + Math.cos(th) * rx, z = ay + cy + Math.sin(th) * ry;
+      let dx = -Math.sin(th) * rx, dz = Math.cos(th) * ry; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+      q.setFromAxisAngle(up, Math.atan2(-dz, dx)); mtx.compose(p.set(x, base + 0.01, z), q, sc.set(0.16, 0.045, 0.08)); D.fun.setMatrixAt(n, mtx); D.fun.setColorAt(n++, c.set(PCOL[k]));
+    }
+    for (const [ax, base, ay, pts] of fx.coasters || []) {
+      const N = pts.length, s0 = (t * 3) % N;
+      for (let k = 0; k < 3; k++) {
+        const sx = (s0 - k * 0.35 + N) % N, i0 = Math.floor(sx), f = sx - i0, a = pts[i0], b = pts[(i0 + 1) % N];
+        const x = ax + a[0] + (b[0] - a[0]) * f, z = ay + a[1] + (b[1] - a[1]) * f, y = base + (a[2] + (b[2] - a[2]) * f) * ZPX;
+        q.setFromAxisAngle(up, Math.atan2(-(b[1] - a[1]), b[0] - a[0])); mtx.compose(p.set(x, y + 0.02, z), q, sc.set(0.12, 0.06, 0.07)); D.fun.setMatrixAt(n, mtx); D.fun.setColorAt(n++, c.set(['#fdd835', '#1e88e5', '#43a047'][k]));
+      }
+    }
+    // birds: small flocks over the city by day
+    if (hi && this.env.night < 0.5) for (let f = 0; f < 3; f++) {
+      const a = t * 0.05 + f * 2.1, bx = T.x + Math.cos(a) * 14, bz = T.z + Math.sin(a * 1.3) * 10, dx = -Math.sin(a), dz = Math.cos(a * 1.3) * 1.3, l = Math.hypot(dx, dz) || 1;
+      for (let k = 0; k < 5; k++) {
+        const side = k % 2 ? 1 : -1, back = Math.ceil(k / 2) * 0.35;
+        const x = bx - dx / l * back + dz / l * side * back * 0.6, z = bz - dz / l * back - dx / l * side * back * 0.6, flap = 0.6 + 0.4 * Math.sin(t * 10 + k);
+        q.setFromAxisAngle(up, Math.atan2(-dz, dx)); mtx.compose(p.set(x, this.groundY + 3 + f * 0.6, z), q, sc.set(0.05, 0.01, 0.2 * flap)); D.fun.setMatrixAt(n, mtx); D.fun.setColorAt(n++, c.set('#263238'));
+      }
+    }
+    D.fun.count = n; D.fun.instanceMatrix.needsUpdate = true; if (D.fun.instanceColor) D.fun.instanceColor.needsUpdate = true;
+    // wind turbines and windmills
+    const rot = (fx.rotors || []).filter(r => near(r[0], r[2], 50)).slice(0, 60);
+    const RP = this.pool('rotor', rot.length, () => {
+      const g = new THREE.Group(), hub = new THREE.Group(); g.add(hub);
+      for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.012), new THREE.MeshStandardMaterial({ color: '#fafafa' })); b.position.y = 0.21; const arm = new THREE.Group(); arm.rotation.z = k * Math.PI * 2 / 3; arm.add(b); hub.add(arm); }
+      g.userData.hub = hub; return g;
+    });
+    RP.forEach((g, k) => {
+      const r = rot[k]; if (!r) { g.visible = false; return; }
+      const mill = r[3] === 'mill', arms = g.userData.hub.children;
+      arms.forEach((arm, j) => { arm.visible = mill || j < 3; arm.rotation.z = j * Math.PI * 2 / (mill ? 4 : 3); arm.children[0].scale.set(mill ? 2.4 : 1, mill ? 1.2 : 1, 1); arm.children[0].material.color.set(mill ? '#f2ead8' : '#fafafa'); });
+      g.position.set(r[0], r[1], r[2]); g.rotation.y = Math.PI / 4;
+      g.userData.hub.rotation.z = t * (mill ? 0.8 : 2.2) + r[4]; g.visible = true;
+    });
+    // Ferris wheel: the ring turns, the cabins stay upright
+    const WP = this.pool('wheel', (fx.wheels || []).length, () => {
+      const g = new THREE.Group(), ring = new THREE.Group();
+      ring.add(new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.022, 6, 40), new THREE.MeshStandardMaterial({ color: '#eceff1' })));
+      for (let k = 0; k < 12; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.95, 0.008), new THREE.MeshStandardMaterial({ color: '#cfd8dc' })); s.position.set(Math.cos(k / 12 * Math.PI * 2) * 0.475, Math.sin(k / 12 * Math.PI * 2) * 0.475, 0); s.rotation.z = k / 12 * Math.PI * 2 - Math.PI / 2; ring.add(s); }
+      g.add(ring); g.userData.ring = ring; g.userData.cabins = [];
+      for (let k = 0; k < 12; k++) { const cb = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.09), new THREE.MeshStandardMaterial({ color: ACCENT_3D[k & 3] })); g.add(cb); g.userData.cabins.push(cb); }
+      return g;
+    });
+    WP.forEach((g, k) => {
+      const wv = (fx.wheels || [])[k]; if (!wv) { g.visible = false; return; }
+      g.position.set(wv[0], wv[1], wv[2]); g.visible = true;
+      const a0 = t * 0.15; g.userData.ring.rotation.z = a0;
+      g.userData.cabins.forEach((cb, j) => { const a = a0 + j / 12 * Math.PI * 2; cb.position.set(Math.cos(a) * 0.95, Math.sin(a) * 0.95 - 0.06, 0); });
+    });
+    // helicopters
+    const heli = (fx.helis || []).filter(h => near(h[0], h[2], 60)).slice(0, 8);
+    const HP = this.pool('heli', heli.length, () => {
+      const g = new THREE.Group(), cols = ['#c62828', '#1565c0', '#fafafa', '#f9a825'];
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: cols[(Math.random() * 4) | 0] })); g.add(body);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.02, 0.02), body.material); tail.position.set(-0.16, 0.02, 0); g.add(tail);
+      const rotor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.005, 0.025), new THREE.MeshStandardMaterial({ color: '#37474f' })); rotor.position.y = 0.06; g.add(rotor);
+      g.userData.rotor = rotor; g.children.forEach(m => { m.castShadow = true; }); return g;
+    });
+    HP.forEach((g, k) => {
+      const h = heli[k]; if (!h) { g.visible = false; return; }
+      const [hx, hy, hz, id] = h, ph = (t / 26 + (id % 13) * 0.077) % 1, r = (3.5 + (id % 5)) * 0.7, wd = id % 2 ? 1 : -1;
+      let x = hx, z = hz, y;
+      if (ph < 0.15) y = hy + ph / 0.15 * 1.3; else if (ph > 0.85) y = hy + (1 - ph) / 0.15 * 1.3;
+      else { const a = (ph - 0.15) / 0.7 * Math.PI * 2 * wd, kk = Math.sin((ph - 0.15) / 0.7 * Math.PI); x = hx + (Math.cos(a) - 1) * r * kk; z = hz + Math.sin(a) * r * kk; y = hy + 1.3 + kk * 0.8; g.rotation.y = -a - Math.PI / 2 * wd; }
+      g.position.set(x, y, z); g.userData.rotor.rotation.y = t * 25; g.visible = true;
+    });
+    // hot-air balloons
+    const bl = []; for (const b of fx.balloons || []) for (let k = 0; k < 3; k++) bl.push([b, k]);
+    const BP = this.pool('balloon', bl.length, () => {
+      const g = new THREE.Group(), cols = [['#e53935', '#fdd835'], ['#1e88e5', '#ffffff'], ['#43a047', '#ff7043']][this.pools.balloon ? this.pools.balloon.length % 3 : 0];
+      const env = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 9), new THREE.MeshStandardMaterial({ color: cols[0] })); env.scale.y = 1.2; env.position.y = 0.42; g.add(env);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.1, 12, 1, true), new THREE.MeshStandardMaterial({ color: cols[1] })); band.position.y = 0.42; g.add(band);
+      const basket = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.08), new THREE.MeshStandardMaterial({ color: '#8d6e63' })); g.add(basket);
+      g.children.forEach(m => { m.castShadow = true; }); return g;
+    });
+    BP.forEach((g, k) => {
+      const e = bl[k]; if (!e) { g.visible = false; return; }
+      const [[bx, base, bz, id], j] = e, ph = (t / 70 + j / 3 + id * 0.01) % 1;
+      const upA = ph < 0.1 ? ph / 0.1 : ph > 0.9 ? (1 - ph) / 0.1 : 1;
+      const du = (ph - 0.1) * 18 * (j % 2 ? 1 : -0.6), dv = Math.sin(ph * 6 + j) * 3 - (ph - 0.1) * 8;
+      g.position.set(bx + Math.max(0, du) * upA * 0.7, base + 0.2 + upA * (2.3 + j * 0.6), bz + dv * upA * 0.7); g.visible = true;
+    });
+    // construction cranes (for 14 seconds after a building grew)
+    const cr = [];
+    for (const [i, cn] of this.cranes || []) { if ((this.nowT || 0) - cn.t > 14) { this.cranes.delete(i); continue; } if (near(cn.x, cn.z, 50)) cr.push([i, cn]); }
+    const CP = this.pool('crane', Math.min(30, cr.length), () => {
+      const g = new THREE.Group(), y = new THREE.MeshStandardMaterial({ color: '#f9a825' });
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1, 0.05), y); tower.position.y = 0.5; g.add(tower);
+      const jib = new THREE.Group(); const arm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.04, 0.04), y); arm.position.x = 0.25; jib.add(arm);
+      const cw = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.07), new THREE.MeshStandardMaterial({ color: '#616161' })); cw.position.x = -0.18; jib.add(cw);
+      const hook = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.3, 0.006), new THREE.MeshStandardMaterial({ color: '#424242' })); hook.position.set(0.5, -0.15, 0); jib.add(hook);
+      g.add(jib); g.userData.tower = tower; g.userData.jib = jib; g.children.forEach(m => { m.castShadow = true; }); return g;
+    });
+    CP.forEach((g, k) => {
+      const e = cr[k]; if (!e) { g.visible = false; return; }
+      const [i, cn] = e, H = cn.h + 0.45, side = i % 2;
+      g.position.set(cn.x + (side ? 0.92 : 0.08), cn.y, cn.z + (side ? 0.08 : 0.92));
+      g.userData.tower.scale.y = H; g.userData.tower.position.y = H / 2; g.userData.jib.position.y = H; g.userData.jib.rotation.y = Math.sin(t * 0.4 + i) * 0.9 + (side ? Math.PI : 0); g.visible = true;
+    });
+  }
+
   // ---------- light: day, night, dusk ----------
   updateLight() {
     const e = this.env, n = e.night, warm = e.warm, T = this.target;
@@ -1074,6 +1310,7 @@ class Renderer3D extends Renderer {
   render(t) {
     const w = this.w;
     const dt = this.lastT ? Math.min(0.25, t - this.lastT) : 0; this.lastT = t;
+    this.nowT = t;
     const seasonChanged = Spr.season() !== this.season;
     // the city changes often (it grows every game day): rebuild at most a few times per second
     if (seasonChanged || this.garbageSeen !== this.garbageOn || (this.builtVersion !== w.version && t - (this.lastBuild || -9) > 0.35)) {
@@ -1098,6 +1335,7 @@ class Renderer3D extends Renderer {
     this.updateCars(t);
     if (detail) this.updateTrainsAndShips(dt, t); else { this.dyn.train.count = 0; this.dyn.ship.count = 0; this.dyn.plane.count = 0; }
     this.updateEffects(t);
+    this.updateDetails(t);
     this.three.render(this.scene, this.camera);
     this.drawWeather2D(t);
   }
