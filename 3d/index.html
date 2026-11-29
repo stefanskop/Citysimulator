@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little Metropolis 3D</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<!-- Start screen: choose a player -->
+<section id="screen-start" class="screen menu-screen">
+  <div class="menu-panel narrow">
+    <h1 class="logo">Little <span>Metropolis 3D</span></h1>
+    <p class="tagline">Build the city of your dreams – now in 3D.</p>
+    <a class="switch-link" href="../index.html">← Back to the classic 2D version – same players and cities</a>
+    <h2>Who is playing?</h2>
+    <div id="player-list" class="card-list"></div>
+    <form id="new-player-form" class="row-form">
+      <input id="new-player-name" type="text" maxlength="20" placeholder="Your name" autocomplete="off">
+      <input id="new-player-pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN (4 digits)" autocomplete="off" title="You need the PIN to delete cities or the player">
+      <button type="submit" class="primary">Create player</button>
+    </form>
+  </div>
+</section>
+
+<!-- City screen: load or found a city -->
+<section id="screen-cities" class="screen menu-screen hidden">
+  <div class="menu-panel wide">
+    <div class="menu-head">
+      <h1 class="logo small">Little <span>Metropolis 3D</span></h1>
+      <button id="btn-change-player">← Change player</button>
+    </div>
+    <h2>Hello, <span id="pname"></span>!</h2>
+    <div class="two-col">
+      <div>
+        <h3>Your cities</h3>
+        <div id="city-list" class="card-list"></div>
+        <button id="btn-import">📥 Import a city from a file</button>
+        <input id="import-file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div>
+        <h3>Found a new city</h3>
+        <form id="new-city-form" class="new-city">
+          <label>City name <input id="city-name" type="text" maxlength="30" autocomplete="off"></label>
+          <label>Map number
+            <span class="seed-row"><input id="city-seed" type="text" maxlength="12"><button type="button" id="btn-random-seed" title="New random map">🎲</button></span>
+          </label>
+          <label>Water
+            <select id="city-water"><option value="none">No water</option><option value="some" selected>Some lakes and rivers</option><option value="lots">Lots of water</option></select>
+          </label>
+          <label>Landscape
+            <select id="city-hills"><option value="flat">Flat land</option><option value="hills" selected>Hills</option><option value="mountains">Mountains</option></select>
+          </label>
+          <label>Forests
+            <select id="city-trees"><option value="few">Few trees</option><option value="normal" selected>Normal</option><option value="many">Many trees</option></select>
+          </label>
+          <label>Difficulty
+            <select id="city-money"><option value="50000">Easy – $50,000</option><option value="20000" selected>Normal – $20,000</option><option value="10000">Hard – $10,000</option></select>
+          </label>
+          <canvas id="map-preview" width="300" height="154"></canvas>
+          <button type="submit" class="primary big">Found city</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- The game -->
+<section id="screen-game" class="screen hidden">
+  <canvas id="view3d"></canvas>
+  <canvas id="view"></canvas>
+  <header id="topbar">
+    <div class="tb-city"><b id="tb-name"></b><span><span id="tb-date"></span> <span id="tb-clock"></span></span></div>
+    <div class="tb-stat"><label>Funds</label><b id="tb-funds"></b></div>
+    <div class="tb-stat"><label>Population</label><b id="tb-pop"></b></div>
+    <div class="tb-stat"><label>Electricity</label><b id="tb-power"></b></div>
+    <div id="rci" title="Demand: how much people want new homes (R), shops (C) and factories (I)">
+      <div class="rci-col"><div class="rci-track"><div id="rci-r" class="rci-fill r"></div></div><span>R</span></div>
+      <div class="rci-col"><div class="rci-track"><div id="rci-c" class="rci-fill c"></div></div><span>C</span></div>
+      <div class="rci-col"><div class="rci-track"><div id="rci-i" class="rci-fill i"></div></div><span>I</span></div>
+      <div class="rci-col hidden" title="Seaport"><div class="rci-track"><div id="rci-p" class="rci-fill p"></div></div><span>P</span></div>
+      <div class="rci-col hidden" title="Airport"><div class="rci-track"><div id="rci-a" class="rci-fill a"></div></div><span>A</span></div>
+    </div>
+    <div id="speed">
+      <button data-speed="0" title="Pause">⏸</button>
+      <button data-speed="1" title="Slow">▶</button>
+      <button data-speed="2" title="Normal">▶▶</button>
+      <button data-speed="3" title="Fast">▶▶▶</button>
+    </div>
+    <div id="rotate">
+      <button id="btn-rot-l" title="Rotate the view to the left [Z]">⟲</button>
+      <button id="btn-rot-r" title="Rotate the view to the right [X]">⟳</button>
+      <button id="btn-cam" title="Switch between the classic view and a 3D view with perspective [V]">🎥</button>
+    </div>
+    <div class="tb-buttons">
+      <button id="btn-budget">💰 Budget</button>
+      <button id="btn-stats">📊 Statistics</button>
+      <button id="btn-help">❓ Help</button>
+      <button id="btn-settings" title="Settings">⚙️</button>
+      <button id="btn-menu">☰ Menu</button>
+    </div>
+  </header>
+  <nav id="toolbar"></nav>
+  <div id="toolinfo"></div>
+  <div id="flyout" class="hidden"></div>
+  <div id="minimap-box">
+    <canvas id="minimap" width="256" height="128"></canvas>
+    <select id="overlay-select" title="Show information on the map"></select>
+  </div>
+  <div id="news" title="Click to jump to the place"><span id="news-text"></span><button id="news-log">Messages</button></div>
+  <div id="query" class="hidden"></div>
+  <div id="cursor-tip" class="hidden"></div>
+  <div id="modal" class="hidden">
+    <div id="modal-box">
+      <div class="modal-head"><h2 id="modal-title"></h2><button id="modal-close" class="icon">✕</button></div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+</section>
+
+<div id="dialog" class="hidden"><div class="dialog-box"><p id="dialog-text"></p><div id="dialog-btns" class="btn-row"></div></div></div>
+
+<script src="../js/util.js"></script>
+<script src="../js/data.js"></script>
+<script src="../js/storage.js"></script>
+<script src="../js/world.js"></script>
+<script src="../js/sim.js"></script>
+<script src="../js/sprites.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="../js/render.js"></script>
+<script src="render3d.js"></script>
+<script src="../js/game.js"></script>
+<script src="../js/main.js"></script>
+<script src="game3d.js"></script>
+</body>
+</html>

@@ -233,3 +233,7 @@ ul.log .d { color: var(--muted); font-size: 12px; }
 .rw-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f2c14e, #5ad46a); }
 .rw-st { font-size: 12px; white-space: nowrap; }
 .rw-st .good { color: #5ad46a; } .rw-st .ready { color: #f2c14e; }
+
+.switch-link { display: inline-block; margin: -8px 0 16px; color: var(--accent); font-weight: 600; text-decoration: none; font-size: 14px; }
+.switch-link:hover { text-decoration: underline; }
+#view3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }

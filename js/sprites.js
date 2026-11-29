@@ -10,6 +10,24 @@ const Spr = (() => {
   // ---------- drawing state ----------
   let g = null, ROT = 0, NN = 1, rnd = Math.random, scene = null, shadows = null, flats = null;
   let GL = null, LCV = null, SEASON = 1; // GL: lights layer of the sprite being drawn (windows at night)
+  // 3D recording mode: instead of drawing, the building shapes are collected as 3D primitives (used by the 3D version)
+  let REC = null, RECMODE = false, DUMMY = null;
+  const recCache = new Map();
+  function recRun(key, n, fn) {
+    const ck = key + '~' + SEASON;
+    let r = recCache.get(ck);
+    if (r) return r;
+    if (!DUMMY) { const c = document.createElement('canvas'); c.width = c.height = 2; DUMMY = c.getContext('2d'); }
+    const pg = g, pr = rnd, pn = NN;
+    g = DUMMY; REC = { p: [] }; ROT = 0; NN = n; rnd = U.mulberry32(U.hashStr(key)); scene = []; shadows = []; flats = []; GL = null;
+    let meta = {};
+    try { meta = fn() || {}; for (const f of flats) f(); for (const o of scene) o.fn(); }
+    catch (e) { console.error('3D model', key, e); }
+    finally { r = { prims: REC.p, meta, n }; REC = null; g = pg; rnd = pr; NN = pn; }
+    recCache.set(ck, r);
+    return r;
+  }
+  const isW = p => p && p.length === 3;
   function lightCtx() {
     if (!GL) {
       LCV = document.createElement('canvas'); LCV.width = g.canvas.width; LCV.height = g.canvas.height;
@@ -18,6 +36,7 @@ const Spr = (() => {
     return GL;
   }
   function lightPoly(pts, col) {
+    if (REC) { if (pts.every(isW)) REC.p.push(['light', pts, col]); return; }
     const L = lightCtx();
     L.beginPath(); L.moveTo(pts[0][0], pts[0][1]);
     for (let k = 1; k < pts.length; k++) L.lineTo(pts[k][0], pts[k][1]);
@@ -25,6 +44,7 @@ const Spr = (() => {
   }
 
   function make(key, n, extra, fn, rot = 0) {
+    if (RECMODE) return recRun(key, n, fn);
     const ck = key + '@' + rot + '~' + SEASON;
     let s = cache.get(ck);
     if (s) return s;
@@ -55,9 +75,10 @@ const Spr = (() => {
   const R = (x, y) => FR ? FR(x, y) : ROT === 0 ? [x, y] : ROT === 1 ? [NN - y, x] : ROT === 2 ? [NN - x, NN - y] : [y, NN - x];
   const RD = (dx, dy) => FRD ? FRD(dx, dy) : ROT === 0 ? [dx, dy] : ROT === 1 ? [-dy, dx] : ROT === 2 ? [-dx, -dy] : [dy, -dx];
   const PV = (u, v, z = 0) => [(u - v) * HW, (u + v) * HH - z - ZB0];
-  const PW = (x, y, z = 0) => { const [u, v] = R(x, y); return PV(u, v, z); };
+  const PW = (x, y, z = 0) => { if (REC) return [x, y, z]; const [u, v] = R(x, y); return PV(u, v, z); };
 
   function fillPts(pts, fill, stroke) {
+    if (REC) { if (fill && pts.length >= 3 && pts.every(isW)) REC.p.push(['poly', pts, fill]); return; }
     g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
     for (let k = 1; k < pts.length; k++) g.lineTo(pts[k][0], pts[k][1]);
     g.closePath();
@@ -72,8 +93,8 @@ const Spr = (() => {
     if (stroke) { g.strokeStyle = stroke; g.lineWidth = 0.6; g.stroke(); }
   }
   const quadW = (pts, fill, stroke) => fillPts(pts.map(p => PW(p[0], p[1], p[2] || 0)), fill, stroke);
-  function line(a, b, col, w = 1) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
-  function circle(x, y, r, fill) { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+  function line(a, b, col, w = 1) { if (REC) { if (isW(a) && isW(b)) REC.p.push(['line', a, b, col, w]); return; } g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+  function circle(x, y, r, fill) { if (REC) return; g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
 
   // light from the upper left
   const LX = 0.35 / 1.298, LY = 0.75 / 1.298, LZ = 1 / 1.298;
@@ -84,6 +105,7 @@ const Spr = (() => {
 
   // A convex solid: list of [points, color]. Only faces looking at the viewer are drawn.
   function solid(faces, edge = EDGE) {
+    if (REC) { REC.p.push(['solid', faces.map(([pts, col]) => [pts.map(p => [p[0], p[1], p[2]]), col])]); return; }
     const vf = faces.map(([pts, col, tex]) => [pts.map(p => { const [u, v] = R(p[0], p[1]); return [u, v, p[2] / 32]; }), col, tex]);
     let cx = 0, cy = 0, cz = 0, cnt = 0;
     for (const [pts] of vf) for (const p of pts) { cx += p[0]; cy += p[1]; cz += p[2]; cnt++; }
@@ -181,7 +203,7 @@ const Spr = (() => {
   // ---------- details on walls ----------
   // sides of a box (world-local): S = y+d, E = x+w, N = y, W = x
   const SIDES = { S: [0, 1], E: [1, 0], N: [0, -1], W: [-1, 0] };
-  function sideView(side) { const [a, b] = RD(...SIDES[side]); return a === 0 && b === 1 ? 'L' : a === 1 && b === 0 ? 'R' : null; }
+  function sideView(side) { if (REC) return 'L'; const [a, b] = RD(...SIDES[side]); return a === 0 && b === 1 ? 'L' : a === 1 && b === 0 ? 'R' : null; }
   // point on a side: t = 0..1 along the wall
   function sidePt(x, y, w, d, side, t, z) {
     switch (side) {
@@ -208,7 +230,7 @@ const Spr = (() => {
       for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
         const t0 = (c + mx) / cols, t1 = (c + 1 - mx) / cols;
         const z1 = z + f * fh + fh * mz, z2 = z + (f + 1) * fh - fh * 0.18;
-        const isLit = rnd() < lit;
+        const isLit = rnd() < lit && !REC;
         const wc = isLit ? '#ffe8a0' : col;
         const pts = [sidePt(x, y, w, d, side, t0, z1), sidePt(x, y, w, d, side, t1, z1), sidePt(x, y, w, d, side, t1, z2), sidePt(x, y, w, d, side, t0, z2)];
         quadW(pts, vs === 'L' ? wc : U.shade(wc, 0.8));
@@ -220,6 +242,7 @@ const Spr = (() => {
   }
   // a text sign on a wall (only drawn when that wall is visible)
   function sign(x, y, w, d, side, z, text, col, size = 6) {
+    if (REC) { REC.p.push(['sign', sidePt(x, y, w, d, side, 0, z), sidePt(x, y, w, d, side, 1, z), SIDES[side], text, col, size]); return; }
     const vs = sideView(side);
     if (!vs) return;
     const a = sidePt(x, y, w, d, side, 0, z), b = sidePt(x, y, w, d, side, 1, z);
@@ -249,6 +272,7 @@ const Spr = (() => {
 
   // ---------- round things ----------
   function cyl(x, y, z, r, h, col) {
+    if (REC) { REC.p.push(['cyl', x, y, z, r, h, col]); return; }
     const [px, py] = PW(x, y, z), ry = r / 2;
     const gr = g.createLinearGradient(px - r, 0, px + r, 0);
     gr.addColorStop(0, U.shade(col, 0.98)); gr.addColorStop(0.45, U.shade(col, 0.85)); gr.addColorStop(1, U.shade(col, 0.55));
@@ -261,6 +285,7 @@ const Spr = (() => {
     g.strokeStyle = EDGE; g.lineWidth = 0.5; g.stroke();
   }
   function cylBands(x, y, z, r, h, n, col) {
+    if (REC) { REC.p.push(['bands', x, y, z, r, h, n, col]); return; }
     const [px, py] = PW(x, y, z);
     g.strokeStyle = col; g.lineWidth = Math.max(1, h / n * 0.45);
     for (let k = 0; k < n; k++) {
@@ -269,6 +294,7 @@ const Spr = (() => {
     }
   }
   function sphere(x, y, z, r, col) {
+    if (REC) { REC.p.push(['sphere', x, y, z, r, col]); return; }
     const [px, py] = PW(x, y, z + r);
     const gr = g.createRadialGradient(px - r * 0.4, py - r * 0.4, r * 0.1, px, py, r);
     gr.addColorStop(0, U.shade(col, 1.2)); gr.addColorStop(1, U.shade(col, 0.6));
@@ -276,9 +302,15 @@ const Spr = (() => {
   }
   const TREE_G = ['#2e7d32', '#388e3c', '#43a047', '#2f6b2a', '#558b2f'];
   const AUTUMN = ['#d4802a', '#c0392b', '#e6b422', '#b5651d', '#9c7c38'];
-  function ellipse(x, y, rx, ry, fill) { g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
+  function ellipse(x, y, rx, ry, fill) { if (REC) return; g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
   // type: 0 round, 1 conifer, 2 birch, 3 poplar, 4 fruit tree
   function tree(x, y, s, type, col) {
+    if (REC) {
+      let c = col || TREE_G[0];
+      if (SEASON === 2 && type !== 1) c = AUTUMN[(rnd() * AUTUMN.length) | 0];
+      if (SEASON === 3 && type !== 1) c = '#8d7b6a';
+      REC.p.push(['tree', x, y, s, type, c]); return;
+    }
     const [px, py] = PW(x, y);
     col = col || TREE_G[(rnd() * TREE_G.length) | 0];
     ellipse(px + 3 * s, py + 0.5, 5 * s, 2.2 * s, 'rgba(20,40,10,0.22)');
@@ -778,6 +810,7 @@ const Spr = (() => {
   for (const k in ZB2) ZB[k].push(...ZB2[k]);
   // ---------- even more zone buildings (version 4) ----------
   function coolTower(x, y, r, h, col) {
+    if (REC) { REC.p.push(['tower', x, y, r, h, col]); return; }
     const [px, py] = PW(x, y, 0);
     const gr = g.createLinearGradient(px - r, 0, px + r, 0);
     gr.addColorStop(0, U.shade(col, 1.0)); gr.addColorStop(0.5, U.shade(col, 0.85)); gr.addColorStop(1, U.shade(col, 0.6));
@@ -1295,8 +1328,8 @@ const Spr = (() => {
       let nx = b[1] - a[1], ny = a[0] - b[0];
       if (nx * (mx - cx) + ny * (my - cy) < 0) { nx = -nx; ny = -ny; }
       const p0 = R(mx, my), p1 = R(mx + nx, my + ny), du = p1[0] - p0[0], dv = p1[1] - p0[1];
-      if (du + dv <= 0.001) continue;
-      const sh = shadeN(du, dv, 0), fh = h / o.floors;
+      if (!REC && du + dv <= 0.001) continue;
+      const sh = REC ? 1 : shadeN(du, dv, 0), fh = h / o.floors;
       for (let f = 0; f < o.floors; f++) {
         const z1 = z + f * fh + fh * 0.3, z2 = z + (f + 1) * fh - fh * 0.15;
         const ax = a[0] + (b[0] - a[0]) * 0.06, ay = a[1] + (b[1] - a[1]) * 0.06, bx = a[0] + (b[0] - a[0]) * 0.94, by = a[1] + (b[1] - a[1]) * 0.94;
@@ -1309,6 +1342,7 @@ const Spr = (() => {
   const ngon = (cx, cy, r, n, a0 = 0) => Array.from({ length: n }, (_, k) => [cx + Math.cos(a0 + k / n * Math.PI * 2) * r, cy + Math.sin(a0 + k / n * Math.PI * 2) * r]);
   // a cone roof drawn in screen space (front half is enough)
   function cone(x, y, z, r, h, c1, c2 = c1) {
+    if (REC) { REC.p.push(['cone', x, y, z, r, h, c1]); return; }
     const [px, py] = PW(x, y, z), n = 10;
     for (let k = 0; k < n; k++) {
       const a0 = k / n * Math.PI, a1 = (k + 1) / n * Math.PI;
@@ -1322,6 +1356,7 @@ const Spr = (() => {
       [[[b, y0, z0], [b, y1, z0], [b, y1, z0 + h], [b, y0, z0 + h]], '#e0e0e0'], [[[a, y0, z0], [b, y0, z0], [b, y0, z0 + h]], '#eeeeee'], [[[a, y1, z0], [b, y1, z0], [b, y1, z0 + h]], '#eeeeee']]);
   }
   function dome(x, y, z, r, col) {
+    if (REC) { REC.p.push(['dome', x, y, z, r, col]); return; }
     const [px, py] = PW(x, y, z);
     const gr = g.createRadialGradient(px - r * 0.35, py - r * 0.6, r * 0.1, px, py - r * 0.2, r * 1.1);
     gr.addColorStop(0, U.shade(col, 1.25)); gr.addColorStop(1, U.shade(col, 0.7));
@@ -2259,6 +2294,18 @@ const Spr = (() => {
   }
 
   function setSeason(sn) { SEASON = sn; }
-  return { PAD, setSeason, rail, railRoad, drawVehicle, drawPortal, waterTile, bigRoad, grass, water, waterShore, road, highway, motorway, rubble, zone, lot, pad, tint, trees, poles, zoneBld, building, drawIcon, drawPlane,
+  // 3D: returns the primitives of a building model (zone building, special building, seaport or airport part)
+  function record(kind, ...args) {
+    RECMODE = true;
+    try {
+      if (kind === 'zone') return zoneBld(args[0], args[1], args[2], 0);
+      if (kind === 'building') return building(args[0], 0);
+      if (kind === 'port') return portBld(args[0], args[1], args[2], args[3], 0);
+      if (kind === 'air') return airBld(args[0], args[1], args[2], args[3], 0);
+    } finally { RECMODE = false; }
+    return null;
+  }
+  const season = () => SEASON;
+  return { PAD, setSeason, record, season, rail, railRoad, drawVehicle, drawPortal, waterTile, bigRoad, grass, water, waterShore, road, highway, motorway, rubble, zone, lot, pad, tint, trees, poles, zoneBld, building, drawIcon, drawPlane,
     portGround, portBld, airGround, airBld, drawShip, drawPlaneAt, drawHeli, LOT, PAD_COL };
 })();

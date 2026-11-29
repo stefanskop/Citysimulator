@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const Game = {
   init() {
     this.cv = $('view');
-    this.renderer = new Renderer(this.cv, $('minimap'));
+    this.renderer = new (typeof Renderer3D !== 'undefined' ? Renderer3D : Renderer)(this.cv, $('minimap')); // the 3D version brings its own renderer
     this.keys = {};
     this.messages = [];
     this.loop = this.loop.bind(this);

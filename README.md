@@ -3,6 +3,16 @@
 Eine isometrische Städtebausimulation im Stil der klassischen Aufbauspiele.
 Das Spiel ist komplett auf Englisch und läuft im Browser.
 
+## Zwei Versionen: 2D und 3D
+
+- **Klassisch (2D):** `index.html` – die gewohnte isometrische Pixelgrafik.
+- **Little Metropolis 3D:** `3d/index.html` – dieselbe Stadt als echte 3D-Welt (WebGL).
+- Beide Versionen benutzen **dieselben Spieler, PINs und Städte**. Eine Stadt kann abwechselnd in 2D und 3D
+  gespielt werden. Auf GitHub Pages: `https://stefanskop.github.io/Citysimulator/` und `…/Citysimulator/3d/`.
+- 3D-Steuerung: mittlere Maustaste oder Alt + Ziehen dreht und kippt die Ansicht, `V` oder 🎥 wechselt zur
+  Perspektive, `Bild↑` / `Bild↓` kippt, `Z` / `X` dreht um 90°. Alles andere funktioniert wie in 2D.
+- Die 3D-Version braucht einen Computer mit Grafikchip. Auf älteren Geräten hilft im ⚙️-Menü die Detailstufe „Low“.
+
 ## Starten
 
 - **Lokal:** `index.html` doppelklicken. Es funktioniert ohne Server.
@@ -177,3 +187,6 @@ Atomkraft (ab 12.000) und Kernfusion (ab 60.000 und Universität).
 | `js/world.js` | Karte, Gelände, Höhen und Geländeformung |
 | `js/game.js` | Bedienung, Werkzeuge und Fenster im Spiel |
 | `js/main.js` | Startbildschirm, Spieler- und Städteverwaltung |
+| `3d/render3d.js` | Die 3D-Darstellung: Gelände, Gebäude, Verkehr, Licht (nutzt die Gebäude-Beschreibungen aus `sprites.js`) |
+| `3d/game3d.js` | Zusätzliche 3D-Kamerasteuerung |
+| `3d/lib/three.min.js` | Die 3D-Bibliothek three.js (MIT-Lizenz) |
