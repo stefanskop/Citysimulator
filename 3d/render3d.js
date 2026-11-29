@@ -1,7 +1,7 @@
 'use strict';
 // Little Metropolis 3D: a WebGL renderer (three.js) with the same interface as the 2D Renderer.
 // The simulation, the tools, the menus and the saved games are shared with the 2D version.
-const LV = 0.2;        // height of one terrain level (tiles)
+const LV = 0.3;        // height of one terrain level (tiles; a bit higher than true scale, so hills are easy to see)
 const ZPX = 1 / 39;    // sprite pixels (heights) -> tiles
 const RPX = 1 / 45.3;  // sprite pixels (radius, width) -> tiles
 const CHUNK = 32;      // terrain chunk size in tiles
@@ -373,7 +373,7 @@ class Renderer3D extends Renderer {
   setWorld(w) {
     this.waterVersion = -1;
     super.setWorld(w);
-    this.structHash = this.treeHash = this.terrainHash = null; this.treeMeshes = null; this.lampMeshes = null; this.poleMesh = this.headMesh = null; this.structMesh = this.wireMesh = this.waterMesh = null;
+    this.structHash = this.treeHash = this.terrainHash = null; this.treeMeshes = null; this.lampMeshes = null; this.poleMesh = this.headMesh = null; this.structMesh = this.wireMesh = this.waterMesh = this.skirt = null;
     this.theta = 0; this.thetaGoal = 0; this.elev = Math.asin(0.5);
     if (this.root) { this.scene.remove(this.root); this.root.traverse(o => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); }); }
     for (const m of this.models.values()) for (const k in m.meshes) if (m.meshes[k]) { m.meshes[k].dispose && m.meshes[k].dispose(); }
@@ -404,7 +404,7 @@ class Renderer3D extends Renderer {
       const glow = document.createElement('canvas'); glow.width = glow.height = CHUNK * 8;
       const tex = new THREE.CanvasTexture(canvas); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = this.aniso;
       const gtex = new THREE.CanvasTexture(glow); gtex.encoding = THREE.sRGBEncoding;
-      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, emissive: new THREE.Color('#ffffff'), emissiveMap: gtex, emissiveIntensity: 0 });
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, flatShading: true, emissive: new THREE.Color('#ffffff'), emissiveMap: gtex, emissiveIntensity: 0 });
       const geo = new THREE.BufferGeometry();
       const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
       this.root.add(mesh);
@@ -433,12 +433,24 @@ class Renderer3D extends Renderer {
       g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
       g.attributes.position.needsUpdate = true;
     }
+    // earth walls around the map that follow the hills
+    const B = new GeoBuilder(), top = col3('#7a5c3c').c, low = -1.25;
+    for (let k = 0; k < S; k++) {
+      const edges = [[[k, 0], [k + 1, 0], [S / 2, -1, -5]], [[S, k], [S, k + 1], [S + 5, -1, S / 2]], [[k, S], [k + 1, S], [S / 2, -1, S + 5]], [[0, k], [0, k + 1], [-5, -1, S / 2]]];
+      for (const [[ax, ay], [bx, by]] of edges) {
+        const ya = this.cornerY(ax, ay), yb = this.cornerY(bx, by);
+        B.poly([[ax, low, ay], [bx, low, by], [bx, yb, by], [ax, ya, ay]], top, [S / 2, ya / 2, S / 2]);
+      }
+    }
+    if (this.skirt) { this.root.remove(this.skirt); this.skirt.geometry.dispose(); }
+    this.skirt = new THREE.Mesh(B.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+    this.root.add(this.skirt);
   }
 
   // ---------- ground painting (roads, lots, rails ... drawn into the terrain texture) ----------
   tileSig(i) {
     const w = this.w, S = w.size, x = i % S, y = (i / S) | 0, k = w.kind[i];
-    const parts = [k, w.terrain[i], w.tunnel[i], w.rubble[i], w.fire[i] ? 1 : 0, Math.min(4, (w.tileMax(i) / 3) | 0)];
+    const parts = [k, w.terrain[i], w.tunnel[i], w.rubble[i], w.fire[i] ? 1 : 0, this.band(i), w.tileMax(i) - w.tileMin(i)];
     if (w.terrain[i]) parts.push('w', this.wCorner[y * (S + 1) + x]);
     else parts.push('s', w.shoreMask(x, y), w.variant[i] & 3, w.trees[i] ? 1 : 0);
     if (!w.tunnel[i]) {
@@ -459,6 +471,8 @@ class Renderer3D extends Renderer {
     for (let c = 0; c < str.length; c++) h = Math.imul(h ^ str.charCodeAt(c), 16777619);
     return h >>> 0;
   }
+  // height band like in the 2D version: meadow, darker meadow, dry grass, rock, snow
+  band(i) { const w = this.w; if (!w.maxH) return 0; const b = w.tileMin(i); return b <= 3 ? 0 : b <= 6 ? 1 : b <= 9 ? 2 : b <= 12 ? 3 : 4; }
   airEnds(i, r) {
     const w = this.w, S = w.size, x = i % S, y = (i / S) | 0, [dx, dy] = r.axis === 'x' ? [1, 0] : [0, 1];
     const same = (a, b) => { if (!w.inb(a, b)) return false; const q = this.airRoles.get(w.idx(a, b)); return !!q && q.role === r.role; };
@@ -495,14 +509,21 @@ class Renderer3D extends Renderer {
     const R = (a, b, c, d, f) => { g.fillStyle = f; g.fillRect(a * T, b * T, c * T, d * T); };
     const rnd = U.mulberry32(i * 7 + 13);
     const GRASS = [['#62a83e', '#5c9f3a'], ['#5b9a39', '#559236'], ['#7d9a42', '#748f3c'], ['#dfe7ea', '#d6e0e4']][season];
-    const band = Math.min(4, (w.tileMax(i) / 3) | 0);
+    const band = this.band(i), steep = w.tileMax(i) - w.tileMin(i) >= 2;
+    const mix = (a, b, f) => { const p = U.rgb(a), q = U.rgb(b); return `rgb(${Math.round(p[0] + (q[0] - p[0]) * f)},${Math.round(p[1] + (q[1] - p[1]) * f)},${Math.round(p[2] + (q[2] - p[2]) * f)})`; };
     const grass = () => {
-      let c = GRASS[w.variant[i] & 1];
-      if (band >= 3 && season !== 3) c = band >= 4 ? '#8f9a7a' : '#6f8f4a';
+      const base = GRASS[w.variant[i] & 1];
+      let c = base;
+      if (band === 1) c = season === 3 ? base : U.shade(base, 0.86);
+      else if (band === 2) c = season === 3 ? '#e9eef0' : mix(base, '#8b8a5a', 0.5);
+      else if (band === 3) c = season === 3 ? '#f1f4f6' : '#8f8b80';
+      else if (band === 4) c = '#f1f4f6';
       g.fillStyle = c; g.fillRect(0, 0, T, T);
+      if ((band === 2 || band === 3) && season !== 3) for (let n = 0; n < (band === 3 ? 10 : 5); n++) { g.fillStyle = rnd() < 0.5 ? '#9e9e9e' : '#7d7a72'; g.fillRect(rnd() * T, rnd() * T, 2 + rnd() * 4, 2 + rnd() * 3); }
+      if (band === 3 && season !== 3) for (let n = 0; n < 3; n++) { g.fillStyle = '#f5f7f8'; g.fillRect(rnd() * T * 0.7, rnd() * T * 0.7, T * 0.25, T * 0.15); }
+      if (steep && band < 4 && season !== 3) { g.fillStyle = 'rgba(110,100,85,0.35)'; for (let n = 0; n < 6; n++) g.fillRect(rnd() * T, rnd() * T, 3 + rnd() * 5, 2); }
       for (let n = 0; n < 22; n++) { g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,200,0.12)' : 'rgba(0,40,0,0.12)'; g.fillRect(rnd() * T, rnd() * T, 1 + rnd() * 3, 1); }
       if (w.trees[i] && season !== 3) { g.fillStyle = 'rgba(30,50,20,0.25)'; g.fillRect(0, 0, T, T); }
-      if (band === 4 && season !== 3) for (let n = 0; n < 4; n++) { g.fillStyle = '#9e9e9e'; g.fillRect(rnd() * T, rnd() * T, 3, 2); }
       if ((w.variant[i] & 3) === 1 && season < 2 && band === 0) for (let n = 0; n < 5; n++) { g.fillStyle = ['#fff59d', '#f48fb1', '#ffffff', '#ce93d8'][n % 4]; g.fillRect(rnd() * T, rnd() * T, 1.5, 1.5); }
     };
     if (w.terrain[i]) { // river or lake bed, seen through the water
@@ -1265,16 +1286,16 @@ class Renderer3D extends Renderer {
   // ---------- light: day, night, dusk ----------
   updateLight() {
     const e = this.env, n = e.night, warm = e.warm, T = this.target;
-    const elev = 0.25 + (1 - n) * 0.75;
+    const elev = 0.2 + (1 - n) * 0.55; // a lower sun makes the slopes of the hills visible
     const dir = new THREE.Vector3(-0.55, Math.sin(elev) * 1.2, -0.75).normalize();
     this.sun.position.copy(T).addScaledVector(dir, 120);
     this.sun.target.position.copy(T); this.sun.target.updateMatrixWorld();
     const half = U.clamp(28 / this.cam.z, 14, 90);
     const sc = this.sun.shadow.camera;
     if (sc.right !== half) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = 300; sc.updateProjectionMatrix(); }
-    this.sun.intensity = 2.3 * (1 - n * 0.92);
+    this.sun.intensity = 2.6 * (1 - n * 0.92);
     this.sun.color.set('#fff2dc').lerp(new THREE.Color('#ff9a5a'), warm * 0.8);
-    this.hemi.intensity = 0.62 - n * 0.42;
+    this.hemi.intensity = 0.48 - n * 0.3;
     this.hemi.color.set('#cfe6ff').lerp(new THREE.Color('#4a5f9a'), n);
     this.skyCol.set('#9fc9ec').lerp(new THREE.Color('#f3a66c'), warm * 0.6).lerp(new THREE.Color('#0b1424'), n);
     const W = e.weather || {};
